@@ -1,17 +1,28 @@
-; TIGER-CITY-3D
-; Initial Godot 4 project configuration
-
+; TIGER-CITY-3D — Godot Engine 4.4 Android-first city builder
 config_version=5
 
 [application]
 config/name="TIGER-CITY-3D"
+config/description="Build, manage and grow a living 3D city."
 run/main_scene="res://scenes/main.tscn"
-
-[rendering]
-renderer/rendering_method="gl_compatibility"
-renderer/rendering_method.mobile="gl_compatibility"
 
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=720
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/handheld/orientation=1
 window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/default_filters/use_nearest_mipmap_filter=false
+environment/defaults/default_clear_color=Color(0.36, 0.52, 0.68, 1)
+
+[physics]
+3d/default_gravity=9.8
+
+[gui]
+theme/default_font_multichannel_signed_distance_field=true
