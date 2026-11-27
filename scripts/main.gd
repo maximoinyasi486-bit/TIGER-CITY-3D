@@ -386,6 +386,7 @@ func _rebuild_city() -> void:
 	for child in city_items.get_children():
 		child.queue_free()
 	occupied.clear()
+	_create_starting_roads()
 	for entry in placed_items:
 		_add_city_item(str(entry.kind), Vector3(float(entry.x), 0, float(entry.z)), false)
 
