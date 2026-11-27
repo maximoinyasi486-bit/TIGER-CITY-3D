@@ -1,23 +1,6 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=2 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 
-[sub_resource type="BoxMesh" id="BoxMesh_ground"]
-size = Vector3(40, 0.2, 40)
-
 [node name="TigerCity3D" type="Node3D"]
 script = ExtResource("1_main")
-
-[node name="Ground" type="MeshInstance3D" parent="."]
-position = Vector3(0, -0.1, 0)
-mesh = SubResource("BoxMesh_ground")
-
-[node name="Camera3D" type="Camera3D" parent="."]
-position = Vector3(18, 20, 22)
-rotation_degrees = Vector3(-38, 39, 0)
-current = true
-fov = 55.0
-
-[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
-rotation_degrees = Vector3(-55, -30, 0)
-shadow_enabled = true
