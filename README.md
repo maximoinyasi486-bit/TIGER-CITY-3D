@@ -35,7 +35,7 @@ Android-first 3D city-building game built with **Godot Engine 4.4**.
 - Tap a plot to place the selected building, road, park or tree.
 - Select **Bulldoze** and tap an occupied plot to remove it and receive a partial refund.
 - Drag on the world to orbit the camera.
-- Pinch/scroll zoom is planned for the next input pass; mouse wheel zoom is currently supported on desktop.
+- Two-finger pinch zoom is supported on Android; mouse wheel zoom is supported on desktop.
 - Press **SAVE** to save the city. The game also autosaves periodically.
 
 ## Production status and honest limitations
