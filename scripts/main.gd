@@ -524,6 +524,7 @@ func _count_kind(kind: String) -> int:
 func _update_city_services() -> void:
 	var homes := _count_kind("residential")
 	var people := homes * 12
+	population = people
 	var power_capacity := _count_kind("power") * 120
 	var water_capacity := _count_kind("water") * 120
 	var health_capacity := _count_kind("clinic") * 100
@@ -546,7 +547,7 @@ func _update_city_services() -> void:
 func _refresh_stats() -> void:
 	_update_city_services()
 	if service_label:
-		service_label.text = "POWER %d%% | WATER %d%% | HEALTH %d%% | SCHOOL %d%% | SAFETY %d%% | WASTE %d%% | HAPPINESS %d%%" % [power_coverage, water_coverage, mini(100, _count_kind("clinic") * 100 / maxi(1, population)), mini(100, _count_kind("school") * 100 / maxi(1, population)), mini(100, _count_kind("police") * 120 / maxi(1, population)), mini(100, _count_kind("waste") * 120 / maxi(1, population)), city_happiness]
+		service_label.text = "POWER %d%% | WATER %d%% | HEALTH %d%% | SCHOOL %d%% | SAFETY %d%% | WASTE %d%% | HAPPINESS %d%%" % [power_coverage, water_coverage, mini(100, int(float(_count_kind("clinic") * 100) / float(maxi(1, population)))), mini(100, int(float(_count_kind("school") * 100) / float(maxi(1, population)))), mini(100, int(float(_count_kind("police") * 120) / float(maxi(1, population)))), mini(100, int(float(_count_kind("waste") * 120) / float(maxi(1, population)))), city_happiness]
 	if money_label:
 		money_label.text = "  COINS: " + str(money)
 	if population_label:
