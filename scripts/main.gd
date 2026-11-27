@@ -28,6 +28,9 @@ var population_label: Label
 var mode_label: Label
 var touch_start := Vector2.ZERO
 var touch_moved := false
+var touch_multi := false
+var touch_points: Dictionary = {}
+var pinch_distance := 0.0
 var camera_dragging := false
 var last_pointer := Vector2.ZERO
 var autosave_elapsed := 0.0
@@ -189,15 +192,32 @@ func _set_mode(mode: String) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			touch_start = event.position
-			last_pointer = event.position
-			touch_moved = false
+			touch_points[event.index] = event.position
+			if touch_points.size() == 1:
+				touch_start = event.position
+				touch_moved = false
+				touch_multi = false
+			else:
+				touch_multi = true
+				touch_moved = true
+				pinch_distance = _current_pinch_distance()
 		else:
-			if not touch_moved:
+			if touch_points.size() == 1 and not touch_moved and not touch_multi:
 				_place_at_screen_position(event.position)
+			touch_points.erase(event.index)
+			if touch_points.is_empty():
+				touch_multi = false
 			camera_dragging = false
 	elif event is InputEventScreenDrag:
-		if event.position.distance_to(touch_start) > 12.0:
+		touch_points[event.index] = event.position
+		if touch_points.size() >= 2:
+			touch_multi = true
+			touch_moved = true
+			var new_distance := _current_pinch_distance()
+			if pinch_distance > 0.0:
+				_zoom_camera((pinch_distance - new_distance) * 0.045)
+			pinch_distance = new_distance
+		elif event.position.distance_to(touch_start) > 12.0:
 			touch_moved = true
 			_apply_camera_drag(event.relative)
 	elif event is InputEventMouseButton:
@@ -213,6 +233,12 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		_place_at_screen_position(event.position)
+
+func _current_pinch_distance() -> float:
+	if touch_points.size() < 2:
+		return 0.0
+	var positions: Array = touch_points.values()
+	return (positions[0] as Vector2).distance_to(positions[1] as Vector2)
 
 func _apply_camera_drag(relative: Vector2) -> void:
 	camera_pivot.rotation.y -= relative.x * 0.006
