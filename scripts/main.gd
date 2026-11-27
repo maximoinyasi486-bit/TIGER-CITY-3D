@@ -9,12 +9,18 @@ const SAVE_VERSION := 2
 
 const BUILD_COSTS := {
 	"residential": 1200, "commercial": 1800, "industrial": 2200,
-	"road": 120, "park": 650, "tree": 180
+	"road": 120, "park": 650, "tree": 180,
+	"power": 4200, "water": 3200, "clinic": 3800,
+	"school": 3400, "police": 3600, "waste": 2800
 }
 
 var money := 25000
 var population := 0
 var income_per_minute := 0
+var city_happiness := 100
+var power_coverage := 100
+var water_coverage := 100
+var service_label: Label
 var current_mode := "residential"
 var city_items: Node3D
 var camera_pivot: Node3D
@@ -153,7 +159,7 @@ func _setup_ui() -> void:
 	var bottom := PanelContainer.new()
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	bottom.offset_left = 12
-	bottom.offset_top = -112
+	bottom.offset_top = -174
 	bottom.offset_right = -12
 	bottom.offset_bottom = -12
 	layer.add_child(bottom)
@@ -172,6 +178,17 @@ func _setup_ui() -> void:
 	_add_tool(tools, "Park", "park")
 	_add_tool(tools, "Tree", "tree")
 	_add_tool(tools, "Bulldoze", "erase")
+	var services := HBoxContainer.new()
+	services.add_theme_constant_override("separation", 6)
+	bottom_col.add_child(services)
+	_add_tool(services, "Power", "power")
+	_add_tool(services, "Water", "water")
+	_add_tool(services, "Clinic", "clinic")
+	_add_tool(services, "School", "school")
+	_add_tool(services, "Police", "police")
+	_add_tool(services, "Waste", "waste")
+	service_label = Label.new()
+	bottom_col.add_child(service_label)
 	status_label = Label.new()
 	status_label.text = "Tap a plot to build • Drag to orbit • Pinch/scroll to zoom"
 	bottom_col.add_child(status_label)
@@ -302,6 +319,8 @@ func _add_city_item(kind: String, point: Vector3, record: bool) -> void:
 			_build_park(root)
 		"tree":
 			_build_tree(root)
+		"power", "water", "clinic", "school", "police", "waste":
+			_build_service(root, kind)
 		_:
 			root.queue_free()
 			return
@@ -348,6 +367,42 @@ func _build_building(root: Node3D, floors: int, paint: Color, style: String) -> 
 		roof_node.position.y = height + 0.78
 		roof_node.material_override = _material(Color(0.52, 0.22, 0.16))
 		root.add_child(roof_node)
+
+func _build_service(root: Node3D, kind: String) -> void:
+	var base_color := Color(0.35, 0.43, 0.52)
+	var tower_height := 3.2
+	match kind:
+		"power":
+			base_color = Color(0.83, 0.62, 0.20)
+			tower_height = 4.2
+			_box(root, Vector3(0.22, 3.4, 0.22), Vector3(0, 1.8, 0), Color(0.28, 0.29, 0.30))
+			_box(root, Vector3(2.8, 0.12, 0.12), Vector3(0, 3.0, 0), Color(0.82, 0.78, 0.55))
+		"water":
+			base_color = Color(0.20, 0.53, 0.76)
+			tower_height = 4.0
+			var tank := MeshInstance3D.new()
+			var tank_mesh := CylinderMesh.new()
+			tank_mesh.top_radius = 1.0
+			tank_mesh.bottom_radius = 1.0
+			tank_mesh.height = 1.4
+			tank.mesh = tank_mesh
+			tank.position.y = 3.0
+			tank.material_override = _material(base_color)
+			root.add_child(tank)
+		"clinic":
+			base_color = Color(0.82, 0.86, 0.84)
+		"school":
+			base_color = Color(0.78, 0.66, 0.32)
+		"police":
+			base_color = Color(0.20, 0.32, 0.55)
+		"waste":
+			base_color = Color(0.34, 0.48, 0.31)
+	_box(root, Vector3(3.0, 0.25, 3.0), Vector3(0, 0.14, 0), Color(0.30, 0.31, 0.30))
+	if kind != "power" and kind != "water":
+		_box(root, Vector3(2.65, tower_height, 2.65), Vector3(0, 0.25 + tower_height * 0.5, 0), base_color)
+		_box(root, Vector3(1.1, 0.65, 0.08), Vector3(0, 1.0, -1.36), Color(0.92, 0.90, 0.76))
+	else:
+		_box(root, Vector3(2.2, 0.35, 2.2), Vector3(0, 0.5, 0), base_color)
 
 func _build_park(root: Node3D) -> void:
 	_box(root, Vector3(GRID, 0.12, GRID), Vector3(0, 0.05, 0), Color(0.22, 0.48, 0.22))
@@ -447,7 +502,9 @@ func _process(delta: float) -> void:
 		var shops := _count_kind("commercial")
 		var factories := _count_kind("industrial")
 		population = residents * 12
-		income_per_minute = shops * 90 + factories * 130 + residents * 25
+		_update_city_services()
+		var tax_multiplier := 0.35 + float(city_happiness) / 100.0 * 0.65
+		income_per_minute = int((shops * 90 + factories * 130 + residents * 25) * tax_multiplier)
 		money += income_per_minute
 		_refresh_stats()
 	_update_daylight()
@@ -464,7 +521,32 @@ func _count_kind(kind: String) -> int:
 			count += 1
 	return count
 
+func _update_city_services() -> void:
+	var homes := _count_kind("residential")
+	var people := homes * 12
+	var power_capacity := _count_kind("power") * 120
+	var water_capacity := _count_kind("water") * 120
+	var health_capacity := _count_kind("clinic") * 100
+	var school_capacity := _count_kind("school") * 100
+	var police_capacity := _count_kind("police") * 120
+	var waste_capacity := _count_kind("waste") * 120
+	power_coverage = 100 if people == 0 else mini(100, int(float(power_capacity) / float(people) * 100.0))
+	water_coverage = 100 if people == 0 else mini(100, int(float(water_capacity) / float(people) * 100.0))
+	var scores: Array[int] = [power_coverage, water_coverage]
+	if people > 0:
+		scores.append(mini(100, int(float(health_capacity) / float(people) * 100.0)))
+		scores.append(mini(100, int(float(school_capacity) / float(people) * 100.0)))
+		scores.append(mini(100, int(float(police_capacity) / float(people) * 100.0)))
+		scores.append(mini(100, int(float(waste_capacity) / float(people) * 100.0)))
+	var total_score := 0
+	for score in scores:
+		total_score += score
+	city_happiness = int(float(total_score) / float(scores.size()))
+
 func _refresh_stats() -> void:
+	_update_city_services()
+	if service_label:
+		service_label.text = "POWER %d%% | WATER %d%% | HAPPINESS %d%%" % [power_coverage, water_coverage, city_happiness]
 	if money_label:
 		money_label.text = "  COINS: " + str(money)
 	if population_label:
