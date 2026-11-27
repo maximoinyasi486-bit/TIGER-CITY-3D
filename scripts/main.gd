@@ -190,6 +190,18 @@ func _set_mode(mode: String) -> void:
 	_set_status("Selected " + mode + " • Cost: " + str(BUILD_COSTS.get(mode, 0)) + " coins")
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			camera_dragging = event.pressed
+		elif event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
+			_zoom_camera(-3.0)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
+			_zoom_camera(3.0)
+	elif event is InputEventMouseMotion and camera_dragging:
+		_apply_camera_drag(event.relative)
+
+func _unhandled_input(event: InputEvent) -> void:
+	# Touch gestures are handled only when GUI controls did not consume the event.
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			touch_points[event.index] = event.position
@@ -220,18 +232,7 @@ func _input(event: InputEvent) -> void:
 		elif event.position.distance_to(touch_start) > 12.0:
 			touch_moved = true
 			_apply_camera_drag(event.relative)
-	elif event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_RIGHT:
-			camera_dragging = event.pressed
-		elif event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
-			_zoom_camera(-3.0)
-		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
-			_zoom_camera(3.0)
-	elif event is InputEventMouseMotion and camera_dragging:
-		_apply_camera_drag(event.relative)
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		_place_at_screen_position(event.position)
 
 func _current_pinch_distance() -> float:
