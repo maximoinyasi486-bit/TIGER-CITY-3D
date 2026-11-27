@@ -238,7 +238,9 @@ func _current_pinch_distance() -> float:
 	if touch_points.size() < 2:
 		return 0.0
 	var positions: Array = touch_points.values()
-	return (positions[0] as Vector2).distance_to(positions[1] as Vector2)
+	var first_position: Vector2 = positions[0]
+	var second_position: Vector2 = positions[1]
+	return first_position.distance_to(second_position)
 
 func _apply_camera_drag(relative: Vector2) -> void:
 	camera_pivot.rotation.y -= relative.x * 0.006
