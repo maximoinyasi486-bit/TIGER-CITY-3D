@@ -9,9 +9,27 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: tiger-city-android-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  runner-smoke:
+    name: Verify GitHub Actions runner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Confirm runner startup
+        run: |
+          echo "GitHub Actions runner started successfully."
+          uname -a
+          df -h .
+
   validate-and-export:
-    runs-on: ubuntu-latest
+    name: Validate Godot project and export Android APK
+    needs: runner-smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
