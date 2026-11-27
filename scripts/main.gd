@@ -4,7 +4,6 @@ const GRID_SIZE := 24
 const TILE_SIZE := 2.0
 const STARTING_CASH := 5000
 const SAVE_PATH := "user://tiger_city_save.json"
-
 const BUILDINGS := {
 	"Residential": {"cost": 250, "color": Color("#e9b872"), "population": 12, "income": 18},
 	"Shop": {"cost": 400, "color": Color("#63a9d8"), "population": 0, "income": 75},
@@ -18,7 +17,6 @@ var population := 0
 var happiness := 75
 var selected_type := "Residential"
 var city_cells: Dictionary = {}
-var cell_nodes: Dictionary = {}
 var day := 1
 var day_timer := 0.0
 var camera_target := Vector3.ZERO
@@ -28,6 +26,8 @@ var buildings_root: Node3D
 var status_label: Label
 var stats_label: Label
 var selected_label: Label
+var sound_button: Button
+var audio_manager: Node
 var pointer_down := false
 var pointer_dragged := false
 var pointer_start := Vector2.ZERO
@@ -36,6 +36,9 @@ var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	rng.randomize()
+	audio_manager = preload("res://scripts/audio_manager.gd").new()
+	audio_manager.name = "AudioManager"
+	add_child(audio_manager)
 	_build_world()
 	_build_ui()
 	_update_camera()
@@ -57,18 +60,15 @@ func _build_world() -> void:
 	env.ambient_light_energy = 0.75
 	environment.environment = env
 	add_child(environment)
-
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55.0, -30.0, 0.0)
 	sun.light_energy = 1.15
 	add_child(sun)
-
 	camera = Camera3D.new()
 	camera.name = "CityCamera"
 	camera.current = true
 	camera.fov = 48.0
 	add_child(camera)
-
 	var ground := MeshInstance3D.new()
 	var ground_mesh := PlaneMesh.new()
 	ground_mesh.size = Vector2(GRID_SIZE * TILE_SIZE + 10.0, GRID_SIZE * TILE_SIZE + 10.0)
@@ -76,7 +76,6 @@ func _build_world() -> void:
 	ground.material_override = _material(Color("#739b5b"), 0.0)
 	ground.position.y = -0.14
 	add_child(ground)
-
 	var lots := Node3D.new()
 	lots.name = "Lots"
 	add_child(lots)
@@ -89,7 +88,6 @@ func _build_world() -> void:
 			lot.material_override = _material(Color("#8caf6c") if (x + z) % 2 == 0 else Color("#83a664"), 0.0)
 			lot.position = _grid_position(x, z) + Vector3(0, -0.04, 0)
 			lots.add_child(lot)
-
 	buildings_root = Node3D.new()
 	buildings_root.name = "Buildings"
 	add_child(buildings_root)
@@ -102,7 +100,6 @@ func _build_ui() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_PASS
 	layer.add_child(root)
-
 	var top := PanelContainer.new()
 	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	top.offset_left = 12
@@ -122,7 +119,11 @@ func _build_ui() -> void:
 	stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	stats_label.add_theme_font_size_override("font_size", 18)
 	top_row.add_child(stats_label)
-
+	sound_button = Button.new()
+	sound_button.custom_minimum_size = Vector2(112, 42)
+	sound_button.pressed.connect(_toggle_sound)
+	top_row.add_child(sound_button)
+	_update_sound_button()
 	var bottom := PanelContainer.new()
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	bottom.offset_left = 12
@@ -143,7 +144,6 @@ func _build_ui() -> void:
 	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status_label.text = "Gusa eneo tupu kuweka jengo • Buruta kusogeza ramani"
 	info_row.add_child(status_label)
-
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 6)
 	controls.add_child(buttons)
@@ -165,16 +165,21 @@ func _build_ui() -> void:
 	load_button.pressed.connect(_load_city.bind(true))
 	buttons.add_child(load_button)
 
+func _toggle_sound() -> void:
+	var sound_enabled: bool = audio_manager.toggle()
+	_update_sound_button()
+	status_label.text = "Sauti imewashwa." if sound_enabled else "Sauti imezimwa."
+
+func _update_sound_button() -> void:
+	if is_instance_valid(sound_button) and is_instance_valid(audio_manager):
+		sound_button.text = "SAUTI: ON" if audio_manager.enabled else "SAUTI: OFF"
+
 func _button_name(kind: String) -> String:
-	var cost: int = BUILDINGS[kind]["cost"]
 	var names := {"Residential": "NYUMBA", "Shop": "DUKA", "Factory": "Kiwanda", "Park": "BUSTANI", "Road": "BARABARA"}
-	return "%s\n$%d" % [names[kind], cost]
+	return "%s\n$%d" % [names[kind], BUILDINGS[kind]["cost"]]
 
 func _grid_position(x: int, z: int) -> Vector3:
 	return Vector3((x - (GRID_SIZE - 1) / 2.0) * TILE_SIZE, 0.0, (z - (GRID_SIZE - 1) / 2.0) * TILE_SIZE)
-
-func _cell_key(x: int, z: int) -> String:
-	return "%d,%d" % [x, z]
 
 func _material(color: Color, roughness: float = 0.85) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
@@ -205,16 +210,24 @@ func _make_building(x: int, z: int, kind: String) -> void:
 			_make_box(building, Vector3(1.25, h, 1.25), Vector3(0, h / 2.0 + 0.08, 0), color)
 			_make_box(building, Vector3(1.34, 0.18, 1.34), Vector3(0, h + 0.17, 0), Color("#9b5545"))
 			_make_box(building, Vector3(0.26, 0.55, 0.06), Vector3(0, 0.4, 0.66), Color("#e7e1c7"))
+			for window_x in [-0.32, 0.32]:
+				for floor_y in [1.05, 2.05]:
+					if floor_y < h:
+						_make_box(building, Vector3(0.22, 0.28, 0.035), Vector3(window_x, floor_y, 0.635), Color("#8bd3e8"))
 		"Shop":
 			_make_box(building, Vector3(1.55, 1.75, 1.45), Vector3(0, 0.96, 0), color)
 			_make_box(building, Vector3(1.6, 0.22, 1.55), Vector3(0, 1.92, 0), Color("#f4d45d"))
 			_make_box(building, Vector3(0.8, 0.42, 0.06), Vector3(0, 1.35, 0.76), Color("#f3f0e2"))
+			_make_box(building, Vector3(0.32, 0.62, 0.04), Vector3(-0.49, 0.63, 0.76), Color("#b9e4ed"))
 		"Factory":
 			_make_box(building, Vector3(1.65, 1.55, 1.55), Vector3(0, 0.86, 0), color)
 			_make_box(building, Vector3(0.42, 2.7, 0.42), Vector3(0.48, 2.08, -0.35), Color("#777d80"))
 			_make_box(building, Vector3(0.8, 0.22, 1.72), Vector3(0, 1.72, 0), Color("#58656b"))
+			for window_x in [-0.48, 0.0, 0.48]:
+				_make_box(building, Vector3(0.24, 0.34, 0.04), Vector3(window_x, 0.96, 0.79), Color("#e5c875"))
 		"Park":
 			_make_box(building, Vector3(1.65, 0.12, 1.65), Vector3(0, 0.04, 0), Color("#5aa85a"))
+			_make_box(building, Vector3(0.2, 0.035, 1.55), Vector3(0, 0.12, 0), Color("#d8c99a"))
 			var trunk := MeshInstance3D.new()
 			var trunk_mesh := CylinderMesh.new()
 			trunk_mesh.top_radius = 0.12
@@ -238,6 +251,7 @@ func _make_building(x: int, z: int, kind: String) -> void:
 
 func _select_building(kind: String) -> void:
 	selected_type = kind
+	audio_manager.play_effect("select")
 	status_label.text = "%s imechaguliwa — gusa eneo tupu kuweka" % _button_name(kind).split("\n")[0]
 	_update_hud()
 
@@ -255,7 +269,7 @@ func _place_at_screen(screen_pos: Vector2) -> void:
 	if x < 0 or z < 0 or x >= GRID_SIZE or z >= GRID_SIZE:
 		status_label.text = "Jenga nje ya mipaka ya mji."
 		return
-	var key := _cell_key(x, z)
+	var key := "%d,%d" % [x, z]
 	if city_cells.has(key):
 		status_label.text = "Eneo hili tayari lina jengo."
 		return
@@ -267,6 +281,7 @@ func _place_at_screen(screen_pos: Vector2) -> void:
 	city_cells[key] = {"x": x, "z": z, "type": selected_type}
 	_make_building(x, z, selected_type)
 	_recalculate_city()
+	audio_manager.play_effect("build")
 	status_label.text = "%s limejengwa!" % selected_type
 	_update_hud()
 
@@ -286,6 +301,7 @@ func _advance_day() -> void:
 	for item in city_cells.values():
 		income += int(BUILDINGS[item["type"]]["income"])
 	cash += income
+	audio_manager.play_effect("income")
 	status_label.text = "Siku mpya! Mapato ya kodi: +$%d" % income
 	_update_hud()
 
@@ -328,7 +344,7 @@ func _load_city(show_message: bool = true) -> void:
 		var z := int(item.get("z", -1))
 		var kind := str(item.get("type", ""))
 		if x >= 0 and z >= 0 and x < GRID_SIZE and z < GRID_SIZE and BUILDINGS.has(kind):
-			city_cells[_cell_key(x, z)] = {"x": x, "z": z, "type": kind}
+			city_cells["%d,%d" % [x, z]] = {"x": x, "z": z, "type": kind}
 			_make_building(x, z, kind)
 	_recalculate_city()
 	_update_hud()
